@@ -10,6 +10,8 @@ const SENSITIVE_FIELDS = [
   "password",
   "passwordResetTokenHash",
   "passwordResetExpiresAt",
+  "emailVerificationTokenHash",
+  "emailVerificationExpiresAt",
   "refreshTokenHash",
   "storageKey",
 ];
@@ -91,6 +93,9 @@ Deno.test({
     }`;
     const db = client.db(dbName);
     const port = freePort();
+    const mediaPort = freePort();
+    const healthPort = freePort();
+    const uploadDir = await Deno.makeTempDir({ prefix: "camai-media-" });
     const baseUrl = `http://127.0.0.1:${port}/lesan`;
     const backendDir = new URL("../..", import.meta.url).pathname;
 
@@ -215,11 +220,14 @@ Deno.test({
         MONGO_DB: dbName,
         ENV: "test",
         APP_PORT: String(port),
+        MEDIA_PORT: String(mediaPort),
+        HEALTH_PORT: String(healthPort),
         TOKEN_KEY,
         MEDIA_SECRET,
         ACCESS_TOKEN_TTL_SECONDS: String(TOKEN_TTL_SECONDS),
         REFRESH_TOKEN_TTL_DAYS: "1",
-        STORAGE_DRIVER: "s3",
+        STORAGE_DRIVER: "local",
+        UPLOAD_DIR: uploadDir,
         CORS_ORIGINS: "*",
       },
       stdout: "null",
@@ -491,6 +499,7 @@ Deno.test({
       await server.status.catch(() => undefined);
       await db.dropDatabase();
       await client.close();
+      await Deno.remove(uploadDir, { recursive: true }).catch(() => undefined);
     }
   },
 });

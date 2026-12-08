@@ -1,6 +1,7 @@
 import { coreApp } from "../mod.ts";
 import { number, object, optional, type RelationDataType, string } from "lesan";
 import { createUpdateAt } from "./utils/createUpdateAt.ts";
+import { contentCommon } from "./content.ts";
 
 export const labScene_pure = {
   title: string(),
@@ -18,6 +19,7 @@ export const labScene_pure = {
     shutterMin: number(),
     shutterMax: number(),
   }),
+  ...contentCommon,
   ...createUpdateAt,
 };
 

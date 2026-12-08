@@ -59,6 +59,53 @@ export const localAdapter: StorageAdapter = {
     await Deno.writeFile(pathFor(file), data);
   },
 
+  async putStream(file, stream, _contentType, maxBytes) {
+    await ensureDir();
+    const finalPath = pathFor(file);
+    const tempPath = `${finalPath}.${crypto.randomUUID()}.part`;
+    const handle = await Deno.open(tempPath, {
+      create: true,
+      write: true,
+      truncate: true,
+    });
+    const reader = stream.getReader();
+    let total = 0;
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value?.length) continue;
+        total += value.length;
+        if (total > maxBytes) {
+          throw new Error("MEDIA_UPLOAD_TOO_LARGE");
+        }
+        let offset = 0;
+        while (offset < value.length) {
+          offset += await handle.write(value.subarray(offset));
+        }
+      }
+    } catch (error) {
+      try {
+        handle.close();
+      } catch {
+        // already closed
+      }
+      await Deno.remove(tempPath).catch(() => undefined);
+      throw error;
+    }
+
+    handle.close();
+
+    if (total === 0) {
+      await Deno.remove(tempPath).catch(() => undefined);
+      throw new Error("MEDIA_UPLOAD_EMPTY");
+    }
+
+    await Deno.rename(tempPath, finalPath);
+    return total;
+  },
+
   async get(file) {
     return await Deno.readFile(pathFor(file));
   },

@@ -17,6 +17,12 @@ export type StorageAdapter = {
   requestUpload(file: Document, ttlSeconds: number): Promise<UploadTarget>;
   requestDownload(file: Document, ttlSeconds: number): Promise<DownloadTarget>;
   put(file: Document, data: Uint8Array, contentType: string): Promise<void>;
+  putStream(
+    file: Document,
+    stream: ReadableStream<Uint8Array>,
+    contentType: string,
+    maxBytes: number,
+  ): Promise<number>;
   get(file: Document): Promise<Uint8Array>;
   head(file: Document): Promise<{ size: number; contentType?: string }>;
   remove(file: Document): Promise<void>;

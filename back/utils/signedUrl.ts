@@ -1,12 +1,7 @@
+import { requiredSecret } from "./env.ts";
+
 const encoder = new TextEncoder();
-
-const mediaSecret = Deno.env.get("MEDIA_SECRET");
-
-if (!mediaSecret || encoder.encode(mediaSecret).length < 32) {
-  throw new Error(
-    "MEDIA_SECRET must be set and contain at least 32 bytes.",
-  );
-}
+const mediaSecret = requiredSecret("MEDIA_SECRET");
 
 const key = await crypto.subtle.importKey(
   "raw",

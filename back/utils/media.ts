@@ -2,6 +2,24 @@ import { throwError } from "./throwError.ts";
 
 export const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 
+export const ALLOWED_MEDIA_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "application/pdf",
+  "video/mp4",
+]);
+
+export const assertAllowedMime = (mimeType: string): void => {
+  const normalized = mimeType.trim().toLowerCase();
+  if (!ALLOWED_MEDIA_MIME_TYPES.has(normalized)) {
+    throwError(
+      "MEDIA_UPLOAD_FAILED: Unsupported media type. Allowed: JPEG, PNG, WebP, GIF, PDF, MP4.",
+    );
+  }
+};
+
 export type MediaKind = "image" | "video" | "docs" | "other";
 
 export type DetectedMedia = {

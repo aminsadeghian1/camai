@@ -1,4 +1,4 @@
-import { enums, object, optional, string } from "lesan";
+import { enums, object, optional } from "lesan";
 import { emailPattern } from "@model";
 
 export const forgotPasswordValidator = () =>
@@ -9,7 +9,7 @@ export const forgotPasswordValidator = () =>
     get: optional(
       object({
         success: optional(enums([0, 1])),
-        resetToken: optional(string()),
+        resetToken: optional(enums([0, 1])),
       }),
     ),
   });

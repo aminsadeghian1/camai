@@ -18,7 +18,12 @@ export const file_type_array = ["image", "video", "docs", "other"];
 
 export const file_type_enums = enums(file_type_array);
 
-export const file_status_array = ["pending", "uploaded", "failed"];
+export const file_status_array = [
+  "pending",
+  "finalizing",
+  "uploaded",
+  "failed",
+];
 
 export const file_status_enums = enums(file_status_array);
 

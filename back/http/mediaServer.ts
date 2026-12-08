@@ -63,25 +63,55 @@ const handleUpload = async (request: Request, fileId: string, url: URL) => {
     });
   }
 
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.length === 0) {
+  const declaredType = (request.headers.get("content-type") ?? "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+  const expectedType = String(storedFile.mimeType ?? "").toLowerCase();
+
+  if (declaredType && expectedType && declaredType !== expectedType) {
+    return json(415, {
+      code: "MEDIA_UPLOAD_FAILED",
+      message: "Content-Type does not match the declared upload",
+    });
+  }
+
+  if (!request.body) {
     return json(400, {
       code: "MEDIA_UPLOAD_FAILED",
       message: "Empty file",
     });
   }
-  if (bytes.length > MAX_MEDIA_BYTES) {
-    return json(413, {
+
+  try {
+    await getStorage().putStream(
+      storedFile,
+      request.body,
+      expectedType || "application/octet-stream",
+      MAX_MEDIA_BYTES,
+    );
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (code === "MEDIA_UPLOAD_TOO_LARGE") {
+      return json(413, {
+        code: "MEDIA_UPLOAD_FAILED",
+        message: "File exceeds the 25 MB limit",
+      });
+    }
+    if (code === "MEDIA_UPLOAD_EMPTY") {
+      return json(400, {
+        code: "MEDIA_UPLOAD_FAILED",
+        message: "Empty file",
+      });
+    }
+    console.error(
+      `[media] upload failed: ${error instanceof Error ? error.message : error}`,
+    );
+    return json(500, {
       code: "MEDIA_UPLOAD_FAILED",
-      message: "File exceeds the 25 MB limit",
+      message: "Upload could not be stored",
     });
   }
-
-  await getStorage().put(
-    storedFile,
-    bytes,
-    request.headers.get("content-type") ?? String(storedFile.mimeType ?? ""),
-  );
 
   return new Response(null, { status: 204 });
 };

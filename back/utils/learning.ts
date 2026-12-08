@@ -1,5 +1,6 @@
 import { ObjectId } from "lesan";
 import {
+  coreApp,
   lab,
   labAttempt,
   labChallenge,
@@ -18,6 +19,7 @@ import {
   scoreLabAttempt,
 } from "./labScoring.ts";
 import { throwError } from "./throwError.ts";
+import { isDuplicateKeyError } from "./mongo.ts";
 
 type Projection = NonNullable<
   Parameters<typeof lesson.findOne>[0]["projection"]
@@ -64,29 +66,50 @@ export const startLessonProgress = async ({
     });
   }
 
-  const created = await lessonProgress.insertOne({
-    doc: {
-      version: Number(foundedLesson.version ?? 1),
-      currentBlock: 0,
-      status: "inProgress",
-      lastOpenedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    },
-    relations: {
-      user: { _ids: userObjectId },
-      lesson: { _ids: lessonObjectId },
-    },
-    projection,
-  });
+  try {
+    const created = await lessonProgress.insertOne({
+      doc: {
+        version: Number(foundedLesson.version ?? 1),
+        currentBlock: 0,
+        status: "inProgress",
+        lastOpenedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      },
+      relations: {
+        user: { _ids: userObjectId },
+        lesson: { _ids: lessonObjectId },
+      },
+      projection,
+    });
 
-  if (!created) {
-    return throwError(
-      "VALIDATION_FAILED: Lesson progress could not be created",
-    );
+    if (!created) {
+      return throwError(
+        "VALIDATION_FAILED: Lesson progress could not be created",
+      );
+    }
+
+    return created;
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+
+    const concurrent = await lessonProgress.findOne({
+      filters: { "user._id": userObjectId, "lesson._id": lessonObjectId },
+      projection: { _id: 1 },
+    });
+
+    if (!concurrent) {
+      return throwError(
+        "VALIDATION_FAILED: Lesson progress could not be created",
+      );
+    }
+
+    return await lessonProgress.findOneAndUpdate({
+      filter: { _id: new ObjectId(String(concurrent._id)) },
+      update: { $set: { lastOpenedAt: now, updatedAt: now } },
+      projection,
+    });
   }
-
-  return created;
 };
 
 const updateProgress = async ({
@@ -348,20 +371,9 @@ export const completeLabAttempt = async ({
   });
 
   const now = new Date();
-
-  await labResult.insertOne({
-    doc: {
-      score: evaluation.score,
-      metrics: evaluation.metrics,
-      createdAt: now,
-      updatedAt: now,
-    },
-    relations: { attempt: { _ids: _id } },
-  });
-
-  const updated = await labAttempt.findOneAndUpdate({
-    filter: { _id },
-    update: {
+  const claim = await coreApp.odm.getCollection("labAttempt").updateOne(
+    { _id, completedAt: { $exists: false } },
+    {
       $set: {
         derivedMetrics: evaluation.metrics,
         challengeResult: {
@@ -374,6 +386,31 @@ export const completeLabAttempt = async ({
         updatedAt: now,
       },
     },
+  );
+
+  if (claim.matchedCount !== 1) {
+    return await labAttempt.findOne({
+      filters: { _id },
+      projection,
+    });
+  }
+
+  try {
+    await labResult.insertOne({
+      doc: {
+        score: evaluation.score,
+        metrics: evaluation.metrics,
+        createdAt: now,
+        updatedAt: now,
+      },
+      relations: { attempt: { _ids: _id } },
+    });
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+  }
+
+  const updated = await labAttempt.findOne({
+    filters: { _id },
     projection,
   });
 

@@ -2,6 +2,7 @@ import { ObjectId } from "lesan";
 import { note } from "../mod.ts";
 import { assertNoteTarget } from "./noteTargets.ts";
 import { throwError } from "./throwError.ts";
+import { isDuplicateKeyError } from "./mongo.ts";
 
 type NoteInput = {
   targetType: string;
@@ -38,25 +39,40 @@ export const createUserNote = async (
   });
 
   const now = new Date();
-  const created = await note.insertOne({
-    doc: {
-      targetType: input.targetType,
-      ...(input.targetId ? { targetId: input.targetId } : {}),
-      body: input.body,
-      isPinned: input.isPinned ?? false,
-      operationId: input.operationId,
-      createdAt: now,
-      updatedAt: now,
-    },
-    relations: { user: { _ids: userObjectId } },
-    projection,
-  });
+  try {
+    const created = await note.insertOne({
+      doc: {
+        targetType: input.targetType,
+        ...(input.targetId ? { targetId: input.targetId } : {}),
+        body: input.body,
+        isPinned: input.isPinned ?? false,
+        operationId: input.operationId,
+        createdAt: now,
+        updatedAt: now,
+      },
+      relations: { user: { _ids: userObjectId } },
+      projection,
+    });
 
-  if (!created) {
-    return throwError("VALIDATION_FAILED: Note could not be created");
+    if (!created) {
+      return throwError("VALIDATION_FAILED: Note could not be created");
+    }
+
+    return created;
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+
+    const concurrent = await note.findOne({
+      filters: { "user._id": userObjectId, operationId: input.operationId },
+      projection,
+    });
+
+    if (!concurrent) {
+      return throwError("DUPLICATE_OPERATION: Note already exists");
+    }
+
+    return concurrent;
   }
-
-  return created;
 };
 
 export const updateUserNote = async (

@@ -3,12 +3,13 @@
   "version": "0.1.0",
   "exports": "./mod.ts",
   "tasks": {
-    "dev": "deno run --allow-all --env-file=../.env.backend --watch mod.ts",
-    "start": "deno run --allow-all --env-file=../.env.backend mod.ts",
+    "dev": "deno run --allow-net --allow-read --allow-env --allow-sys --allow-write=./uploads,./declarations,/tmp --env-file=../.env.backend --watch mod.ts",
+    "start": "deno run --allow-net --allow-read --allow-env --allow-sys --allow-write=./uploads,./declarations,/tmp --env-file=../.env.backend mod.ts",
     "check": "deno check mod.ts",
-    "test": "deno test --allow-all",
+    "test": "deno test --allow-all --env-file=../.env.backend",
     "fmt": "deno fmt",
-    "lint": "deno lint"
+    "lint": "deno lint",
+    "seed": "deno run --allow-net --allow-read --allow-env --allow-sys --allow-write=./uploads,./declarations,/tmp --env-file=../.env.backend mod.ts --seed"
   },
   "fmt": {
     "include": [

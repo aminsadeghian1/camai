@@ -2,6 +2,52 @@ import { coreApp, db } from "../mod.ts";
 
 const collection = (name: string) => coreApp.odm.getCollection(name);
 
+const removeDuplicateGroups = async (name: string, field: string) => {
+  const groups = await collection(name).aggregate([
+    {
+      $group: {
+        _id: `$${field}`,
+        ids: { $push: "$_id" },
+        count: { $sum: 1 },
+      },
+    },
+    { $match: { count: { $gt: 1 }, _id: { $ne: null } } },
+  ]).toArray();
+
+  for (const group of groups) {
+    const ids = Array.isArray(group.ids) ? group.ids.slice(1) : [];
+    if (ids.length) {
+      await collection(name).deleteMany({ _id: { $in: ids } });
+    }
+  }
+};
+
+const ensureIndex = async (
+  collectionName: string,
+  indexName: string,
+  keys: Record<string, 1 | -1>,
+  options: Record<string, unknown>,
+) => {
+  const target = collection(collectionName);
+  try {
+    await target.createIndex(keys, { ...options, name: indexName });
+  } catch (error) {
+    const message = String(error);
+    if (
+      !message.includes("IndexOptionsConflict") &&
+      !message.includes("already exists with different options")
+    ) {
+      throw error;
+    }
+    try {
+      await target.dropIndex(indexName);
+    } catch {
+      // The conflicting index may have already been removed.
+    }
+    await target.createIndex(keys, { ...options, name: indexName });
+  }
+};
+
 export const createIndexes = async () => {
   const user = collection("user");
   await user.createIndex({ email: 1 }, { unique: true });
@@ -36,6 +82,69 @@ export const createIndexes = async () => {
   await collection("lab").createIndex({ "lesson._id": 1 });
   await collection("labChallenge").createIndex({ "lab._id": 1 });
 
+  const cameraCollections = [
+    "cameraManufacturer",
+    "cameraCategory",
+    "cameraSensorType",
+    "cameraLensMount",
+    "cameraModel",
+    "cameraVariant",
+    "cameraSpecification",
+    "cameraControl",
+    "cameraMenuItem",
+    "cameraGuide",
+    "cameraAccessory",
+    "cameraFirmware",
+    "cameraDocumentation",
+  ];
+  for (const name of cameraCollections) {
+    await collection(name).createIndex({ status: 1 });
+    await collection(name).createIndex({ key: 1 });
+    await collection(name).createIndex({ createdAt: -1 });
+  }
+  await collection("cameraModel").createIndex({
+    "manufacturer._id": 1,
+    key: 1,
+  });
+  await collection("cameraModel").createIndex({ "category._id": 1 });
+  await collection("cameraModel").createIndex({ "sensorType._id": 1 });
+  await collection("cameraModel").createIndex({ "lensMount._id": 1 });
+  await collection("cameraVariant").createIndex({ "model._id": 1 });
+  await collection("cameraSpecification").createIndex({
+    "model._id": 1,
+    specType: 1,
+    key: 1,
+  });
+  await collection("cameraSpecification").createIndex({ "variant._id": 1 });
+  await collection("cameraControl").createIndex({ "model._id": 1, key: 1 });
+  await collection("cameraControl").createIndex({ "variant._id": 1 });
+  await collection("cameraMenuItem").createIndex({ "model._id": 1, key: 1 });
+  await collection("cameraMenuItem").createIndex({ "variant._id": 1 });
+  await collection("cameraGuide").createIndex({ "model._id": 1, kind: 1 });
+  await collection("cameraAccessory").createIndex({
+    "compatibleModels._id": 1,
+    status: 1,
+  });
+  await collection("cameraAccessory").createIndex({
+    "mount._id": 1,
+    accessoryType: 1,
+  });
+  await collection("cameraFirmware").createIndex({
+    "model._id": 1,
+    firmwareVersion: 1,
+  });
+  await collection("cameraDocumentation").createIndex({
+    "model._id": 1,
+    documentType: 1,
+  });
+
+  for (const name of ["module", "labScene"]) {
+    await collection(name).updateMany(
+      { status: { $exists: false } },
+      { $set: { status: "Published" } },
+    );
+  }
+
   const lessonProgress = collection("lessonProgress");
   await lessonProgress.createIndex(
     { "user._id": 1, "lesson._id": 1 },
@@ -59,10 +168,21 @@ export const createIndexes = async () => {
   );
   await labEvent.createIndex({ "attempt._id": 1, createdAt: 1 });
 
-  await collection("labResult").createIndex({
-    "attempt._id": 1,
-    createdAt: -1,
-  });
+  await removeDuplicateGroups("labResult", "attempt._id");
+  try {
+    await collection("labResult").dropIndex("attempt._id_1");
+  } catch {
+    // The legacy index does not exist.
+  }
+  await ensureIndex(
+    "labResult",
+    "labResult_attempt_unique",
+    { "attempt._id": 1 },
+    {
+      unique: true,
+      partialFilterExpression: { "attempt._id": { $type: "objectId" } },
+    },
+  );
 
   const practiceAssignment = collection("practiceAssignment");
   await practiceAssignment.createIndex({ "user._id": 1, updatedAt: -1 });
@@ -104,7 +224,21 @@ export const createIndexes = async () => {
   const aiReview = collection("aiReview");
   await aiReview.createIndex({ status: 1, createdAt: -1 });
   await aiReview.createIndex({ "user._id": 1, createdAt: -1 });
-  await aiReview.createIndex({ "submission._id": 1, createdAt: -1 });
+  await removeDuplicateGroups("aiReview", "submission._id");
+  try {
+    await aiReview.dropIndex("submission._id_1");
+  } catch {
+    // The legacy index does not exist.
+  }
+  await ensureIndex(
+    "aiReview",
+    "aiReview_submission_unique",
+    { "submission._id": 1 },
+    {
+      unique: true,
+      partialFilterExpression: { "submission._id": { $type: "objectId" } },
+    },
+  );
 
   const job = collection("job");
   await job.createIndex({ idempotencyKey: 1 }, { unique: true });
@@ -135,6 +269,9 @@ export const createIndexes = async () => {
     { unique: true },
   );
   await userAchievement.createIndex({ "user._id": 1, awardedAt: -1 });
+
+  const rateLimit = db.collection("rateLimit");
+  await rateLimit.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
   const syncOperation = db.collection("syncOperation");
   await syncOperation.createIndex(

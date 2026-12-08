@@ -76,6 +76,8 @@ export const user_pure = {
   ),
   passwordResetTokenHash: optional(string()),
   passwordResetExpiresAt: optional(date()),
+  emailVerificationTokenHash: optional(string()),
+  emailVerificationExpiresAt: optional(date()),
   deletionRequestedAt: optional(date()),
   lastLoginAt: optional(date()),
   ...createUpdateAt,

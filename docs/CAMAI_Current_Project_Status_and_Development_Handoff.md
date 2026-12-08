@@ -1108,3 +1108,71 @@ Run these only when Deno and a disposable MongoDB are available; do not run them
 ---
 
 *End of report.*
+
+---
+
+## 19. Dated Progress Update — 2026-12-08
+
+This update records verified changes made after the original audit; earlier sections remain the historical snapshot.
+
+### 19.1 Security and account hardening
+
+- Startup environment validation (`back/utils/env.ts`): production requires `TOKEN_KEY` and `MEDIA_SECRET` (32+ bytes, distinct), rejects wildcard CORS, and warns on non-TLS MongoDB.
+- Password policy (`back/utils/password.ts`): 10-character minimum, 72-byte maximum, common-password and email-local-part rejection. Validators, Android `AuthViewModel`, and reset/register acts updated.
+- Request rate limiting (`back/utils/rateLimit.ts`, `rateLimitCore.ts`): MongoDB-backed windows on register, login, forgot/reset password, refresh, and verification resend. New `RATE_LIMITED` (HTTP 429) error; retryable.
+- Email verification: `user.verifyEmail` and `user.resendVerification`; login gated by `REQUIRE_EMAIL_VERIFICATION`; token hash + expiry on `user`; verification token excluded from projections.
+- Registration no longer discloses existing email; duplicate responses are generic and timing uses a dummy bcrypt hash on login.
+- Refresh rotation is atomic; refresh-token reuse revokes every session for the user. Password reset consumes the token atomically and revokes all sessions.
+- Email delivery abstraction (`back/utils/email.ts`) uses an optional webhook with token redaction; development logs redact tokens.
+- Sensitive-field projections extended for verification token fields.
+
+### 19.2 Content lifecycle
+
+- Generic CRUD now exposes `archive` and `restore` acts; archived content cannot be published until restored, and archived items are excluded from learner reads.
+- `module` and `labScene` gained the shared content lifecycle, with a startup backfill that marks pre-existing documents `Published`.
+- Published-content immutability remains enforced for update, relation update, remove, and direct status changes.
+
+### 19.3 Curriculum seed
+
+- `back/scripts/seedCurriculum.ts` plus `deno task seed` idempotently creates: 11 skills, 5 achievements, 1 learning path, 5 courses, 19 modules, 20 lessons, 8 lab scenes, 8 labs, and 8 challenges.
+- Deterministic ObjectIds make the seed re-runnable; verified `created=85 skipped=0`, then `created=0 skipped=85`.
+- Verified through live acts: learning path 1, courses 5, modules 19, lessons 20, labs/scenes/challenges 8 each, with populated `lesson → module`, `lab → scene`, and public reads.
+- Verified `archive → publish (rejected) → restore → update → publish → update (rejected)` behavior.
+
+### 19.4 Media and reliability
+
+- Storage adapters gained `putStream`; the media server streams uploads with Content-Type and size checks instead of buffering.
+- MIME allowlist enforced for uploads; filename control characters rejected; daily upload byte quota and pending-upload cap added.
+- File finalization uses an atomic status claim, making duplicate completion idempotent.
+- Unique index creation now removes existing duplicate groups for `labResult.attempt` and `aiReview.submission` before creating partial unique indexes.
+
+### 19.5 Operations
+
+- Narrowed Deno permissions for `dev`/`start` (`net`, `read`, `env`, `sys`, writes limited to `uploads`, `declarations`, `/tmp`).
+- `HEALTH_PORT`/`HEALTH_HOST` probes `/healthz` and `/readyz`; graceful `SIGINT`/`SIGTERM` shutdown.
+- `.env.backend.example` documents new variables: health, proxy, TTLs, verification flags, email webhook, upload quotas, CORS.
+
+### 19.6 Verification evidence
+
+- `deno task check` — pass.
+- `deno task lint` — pass (313 files at the time).
+- `deno fmt --check` — pass (313 files at the time).
+- `deno task test` — 68 passed, 0 failed at the time; see 19.8 for the latest run.
+- Runtime: `healthz=200`, `readyz=200`; seed and content-lifecycle flows exercised against a disposable local database, then test user/session/rate-limit rows removed.
+
+### 19.7 Camera knowledge database
+
+- Added a dedicated camera knowledge domain, separate from photo-lab scenes, under `back/models/camera/`: manufacturers, categories, sensor types, lens mounts, models, variants, specifications, controls, menu items, guides, accessories, firmware and documentation.
+- Every record carries provenance: source URL, source type, source title, publisher, verification status, last verified date, uncertainty notes and regional variations. Publishing is rejected for `disputed`/`deprecated` records and for `verified` records whose source is not an official manufacturer, official manual or authorized distributor.
+- Added `cameraModel.getKnowledge`, aggregating the model, variants, specifications, controls, menu items, guides, firmware, documentation and accessories; learners see published records only while staff can include drafts.
+- Added `back/scripts/seedCameraKnowledge.ts` and wired it into `deno task seed`. The idempotent seed covers Canon EOS R5, Sony Alpha 7 IV, Nikon Z 6II, Fujifilm X-T5, their mounts, sensors, categories, specs, controls, menus, guides, official manuals and compatible lenses. Verified `created=57 skipped=0`, then `created=0 skipped=57`.
+- Added original teaching diagrams under `assets/camera-diagrams/` with a licence and provenance manifest (`manifest.json`), explicitly marked as CAMAI originals rather than manufacturer media.
+- Added `back/tests/integration/backend.integration.test.ts`: a disposable-database integration suite that spawns an isolated backend and covers authentication, refresh rotation and reuse, password reset, rate limiting, content publication and lifecycle, media upload, duplicate concurrent operations, and the camera knowledge workflow.
+
+### 19.8 Updated verification evidence (supersedes 19.6 counts)
+
+- `deno task check` — pass.
+- `deno task lint` — pass (330 files).
+- `deno fmt` — pass (330 files).
+- `deno task test` — 69 passed, 0 failed, including the new integration suite.
+- Live camera check on a disposable database: `getKnowledge` returned model, 6 specifications, 3 controls, 2 menu items, 1 guide, 1 manual and 1 compatible lens; provenance guard rejected an unverified source promoted to `verified`.

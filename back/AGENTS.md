@@ -69,11 +69,12 @@ deno task dev      # watch mode
 deno task start    # run once
 deno task check    # deno check mod.ts
 deno task test     # deno test --allow-all
+deno task seed     # idempotent curriculum/skills/achievements/labs seed
 deno task fmt
 deno task lint
 ```
 
-The API runs on `http://localhost:1405`; the playground is at `/playground` when `ENV=development`.
+The API runs on `http://localhost:1405`; the playground is at `/playground` when `ENV=development`. Health probes are `GET /healthz` and `GET /readyz` on `HEALTH_PORT` (default 1407).
 
 ## Environment
 

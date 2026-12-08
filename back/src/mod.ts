@@ -26,6 +26,7 @@ import { notificationSetup } from "./notification/mod.ts";
 import { syncSetup } from "./sync/mod.ts";
 import { analyticsEventSetup } from "./analyticsEvent/mod.ts";
 import { jobSetup } from "./job/mod.ts";
+import { cameraSetup } from "./camera/mod.ts";
 
 export const functionsSetup = () => {
   userSetup();
@@ -56,4 +57,5 @@ export const functionsSetup = () => {
   syncSetup();
   analyticsEventSetup();
   jobSetup();
+  cameraSetup();
 };

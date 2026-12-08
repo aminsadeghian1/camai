@@ -10,6 +10,8 @@ import { getsSetup } from "./gets/mod.ts";
 import { getSetup } from "./get/mod.ts";
 import { setStatusSetup } from "./setStatus/mod.ts";
 import { dashboardStatisticSetup } from "./dashboardStatistic/mod.ts";
+import { verifyEmailSetup } from "./verifyEmail/mod.ts";
+import { resendVerificationSetup } from "./resendVerification/mod.ts";
 
 export const userSetup = () => {
   registerSetup();
@@ -24,4 +26,6 @@ export const userSetup = () => {
   getSetup();
   setStatusSetup();
   dashboardStatisticSetup();
+  verifyEmailSetup();
+  resendVerificationSetup();
 };

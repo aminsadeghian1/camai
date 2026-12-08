@@ -4,7 +4,7 @@ export const resetPasswordValidator = () =>
   object({
     set: object({
       token: string(),
-      password: size(string(), 8, 100),
+      password: size(string(), 10, 100),
     }),
     get: optional(
       object({

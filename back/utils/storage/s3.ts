@@ -83,6 +83,35 @@ export const s3Adapter: StorageAdapter = {
     if (!response.ok) throw new Error(`S3 upload failed: ${response.status}`);
   },
 
+  async putStream(file, stream, contentType, maxBytes) {
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value?.length) continue;
+      total += value.length;
+      if (total > maxBytes) {
+        throw new Error("MEDIA_UPLOAD_TOO_LARGE");
+      }
+      chunks.push(value);
+    }
+
+    if (total === 0) throw new Error("MEDIA_UPLOAD_EMPTY");
+
+    const data = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      data.set(chunk, offset);
+      offset += chunk.length;
+    }
+
+    await this.put(file, data, contentType);
+    return total;
+  },
+
   async get(file) {
     const response = await fetch(await sign(file, "GET", 900));
     if (!response.ok) throw new Error(`S3 read failed: ${response.status}`);

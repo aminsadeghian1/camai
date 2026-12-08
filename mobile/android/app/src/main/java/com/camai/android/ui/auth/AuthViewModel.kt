@@ -239,7 +239,7 @@ class AuthViewModel @Inject constructor(
 
     private companion object {
         val EMAIL_PATTERN = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
-        const val MIN_PASSWORD_LENGTH = 8
+        const val MIN_PASSWORD_LENGTH = 10
         const val MAX_DISPLAY_NAME_LENGTH = 100
     }
 }

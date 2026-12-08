@@ -8,6 +8,8 @@ const statusByCode: Record<string, number> = {
   DUPLICATE_OPERATION: 409,
   AI_UNAVAILABLE: 503,
   MEDIA_UPLOAD_FAILED: 400,
+  RATE_LIMITED: 429,
+  EMAIL_NOT_VERIFIED: 403,
 };
 
 export class AppError extends Error {
@@ -24,7 +26,9 @@ export class AppError extends Error {
     this.name = "AppError";
     this.code = code;
     this.status = statusByCode[code] ?? 500;
-    this.retryable = code === "AI_UNAVAILABLE" || code === "QUOTA_EXCEEDED";
+    this.retryable = code === "AI_UNAVAILABLE" ||
+      code === "QUOTA_EXCEEDED" ||
+      code === "RATE_LIMITED";
   }
 }
 

@@ -1,0 +1,15 @@
+export const cameraKnowledgeCollections = [
+  "cameraManufacturer",
+  "cameraCategory",
+  "cameraSensorType",
+  "cameraLensMount",
+  "cameraModel",
+  "cameraVariant",
+  "cameraSpecification",
+  "cameraControl",
+  "cameraMenuItem",
+  "cameraGuide",
+  "cameraAccessory",
+  "cameraFirmware",
+  "cameraDocumentation",
+] as const;

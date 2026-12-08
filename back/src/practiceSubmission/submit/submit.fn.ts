@@ -5,7 +5,7 @@ import {
   practiceAssignment,
   practiceSubmission,
 } from "../../../mod.ts";
-import { enqueueJob, getAuth, throwError } from "@lib";
+import { enqueueJob, getAuth, isDuplicateKeyError, throwError } from "@lib";
 import { checkAiQuota } from "../../../utils/ai/gateway.ts";
 import { PROMPT_VERSION } from "../../../utils/ai/prompts.ts";
 
@@ -13,6 +13,14 @@ export const submitFn: ActFn = async (body) => {
   const { set } = body.details;
   const { user } = await getAuth();
   const userId = new ObjectId(String(user._id));
+
+  if (!ObjectId.isValid(String(set.assignmentId))) {
+    return throwError("VALIDATION_FAILED: Invalid assignment id");
+  }
+  if (!ObjectId.isValid(String(set.mediaId))) {
+    return throwError("VALIDATION_FAILED: Invalid media id");
+  }
+
   const assignmentId = new ObjectId(String(set.assignmentId));
 
   const existing = await practiceSubmission.findOne({
@@ -72,21 +80,44 @@ export const submitFn: ActFn = async (body) => {
   await checkAiQuota(String(user._id));
 
   const now = new Date();
-  const submission = await practiceSubmission.insertOne({
-    doc: {
-      status: "submitted",
-      operationId: set.operationId,
-      ...(set.note ? { note: set.note } : {}),
-      ...(set.exif ? { exif: set.exif } : {}),
-      submittedAt: now,
-      createdAt: now,
-      updatedAt: now,
-    },
-    relations: {
-      assignment: { _ids: assignmentId },
-      media: { _ids: new ObjectId(String(media._id)) },
-    },
-  });
+  let submission;
+
+  try {
+    submission = await practiceSubmission.insertOne({
+      doc: {
+        status: "submitted",
+        operationId: set.operationId,
+        ...(set.note ? { note: set.note } : {}),
+        ...(set.exif ? { exif: set.exif } : {}),
+        submittedAt: now,
+        createdAt: now,
+        updatedAt: now,
+      },
+      relations: {
+        assignment: { _ids: assignmentId },
+        media: { _ids: new ObjectId(String(media._id)) },
+      },
+    });
+  } catch (error) {
+    if (!isDuplicateKeyError(error)) throw error;
+
+    const concurrent = await practiceSubmission.findOne({
+      filters: {
+        "assignment._id": assignmentId,
+        operationId: set.operationId,
+      },
+    });
+
+    if (!concurrent) {
+      return throwError("DUPLICATE_OPERATION: Submission already exists");
+    }
+
+    const review = await aiReview.findOne({
+      filters: { "submission._id": new ObjectId(String(concurrent._id)) },
+    });
+
+    return { submission: concurrent, review };
+  }
 
   if (!submission) {
     return throwError("VALIDATION_FAILED: Submission could not be created");

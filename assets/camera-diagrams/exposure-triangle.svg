@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" role="img" aria-labelledby="title desc">
+  <title id="title">Exposure triangle diagram</title>
+  <desc id="desc">An equilateral triangle whose corners are shutter speed, aperture and ISO, with arrows showing that changing one factor requires compensating with another.</desc>
+  <rect width="960" height="640" fill="#f6f4ee"/>
+  <polygon points="480,120 760,520 200,520" fill="#e3ebe4" stroke="#1f3d34" stroke-width="4"/>
+  <g fill="#1f3d34" font-family="Georgia, 'Times New Roman', serif" text-anchor="middle">
+    <text x="480" y="190" font-size="30">Shutter speed</text>
+    <text x="480" y="222" font-size="18" fill="#4a5c55">Time the sensor is exposed</text>
+    <text x="238" y="556" font-size="30">Aperture</text>
+    <text x="238" y="586" font-size="18" fill="#4a5c55">Size of the lens opening</text>
+    <text x="722" y="556" font-size="30">ISO</text>
+    <text x="722" y="586" font-size="18" fill="#4a5c55">Sensor sensitivity</text>
+  </g>
+  <g stroke="#b4532a" stroke-width="3" fill="none" marker-end="url(#arrow)">
+    <path d="M560 270 l70 110"/>
+    <path d="M660 430 l-150 60"/>
+    <path d="M390 490 l-60 -130"/>
+    <path d="M330 300 l80 -80"/>
+  </g>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#b4532a"/>
+    </marker>
+  </defs>
+  <text x="480" y="360" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="24" fill="#1f3d34">Balance the three</text>
+  <text x="480" y="392" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" fill="#4a5c55">One stop more light in one corner needs one stop less in another.</text>
+</svg>

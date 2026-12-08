@@ -8,11 +8,13 @@ import {
   string,
 } from "lesan";
 import { createUpdateAt } from "./utils/createUpdateAt.ts";
+import { contentCommon } from "./content.ts";
 
 export const module_pure = {
   title: string(),
   description: optional(string()),
   order: defaulted(number(), 0),
+  ...contentCommon,
   ...createUpdateAt,
 };
 

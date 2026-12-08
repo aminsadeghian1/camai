@@ -2,6 +2,8 @@ export const SENSITIVE_USER_FIELDS = [
   "password",
   "passwordResetTokenHash",
   "passwordResetExpiresAt",
+  "emailVerificationTokenHash",
+  "emailVerificationExpiresAt",
 ] as const;
 
 export const SENSITIVE_NESTED_FIELDS = [

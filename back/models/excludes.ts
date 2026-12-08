@@ -12,6 +12,8 @@ export const user_excludes: string[] = [
   "password",
   "passwordResetTokenHash",
   "passwordResetExpiresAt",
+  "emailVerificationTokenHash",
+  "emailVerificationExpiresAt",
   "settings",
 ];
 

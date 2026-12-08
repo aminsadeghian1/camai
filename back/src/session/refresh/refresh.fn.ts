@@ -1,6 +1,13 @@
 import { type ActFn, ObjectId } from "lesan";
 import { coreApp, session, user } from "../../../mod.ts";
-import { throwError, verifyRefreshSecret } from "@lib";
+import {
+  clientIp,
+  enforceRateLimit,
+  type MyContext,
+  subjectHash,
+  throwError,
+  verifyRefreshSecret,
+} from "@lib";
 import { issueSession, parseRefreshToken } from "../shared.ts";
 
 export const refreshFn: ActFn = async (body) => {
@@ -8,7 +15,26 @@ export const refreshFn: ActFn = async (body) => {
     set: { refreshToken, device },
   } = body.details;
 
+  const ctx = coreApp.contextFns.getContextModel() as MyContext;
+  await enforceRateLimit({
+    action: "auth.refresh.ip",
+    subject: await subjectHash(clientIp(ctx)),
+    limit: 60,
+    windowMs: 15 * 60 * 1000,
+  });
+
   const { sessionId, secret } = parseRefreshToken(refreshToken);
+
+  if (!ObjectId.isValid(sessionId)) {
+    return throwError("UNAUTHORIZED: Invalid refresh token");
+  }
+
+  await enforceRateLimit({
+    action: "auth.refresh.session",
+    subject: await subjectHash(sessionId),
+    limit: 30,
+    windowMs: 15 * 60 * 1000,
+  });
 
   const existingSession = await session.findOne({
     filters: { _id: new ObjectId(sessionId) },
@@ -25,15 +51,15 @@ export const refreshFn: ActFn = async (body) => {
     return throwError("UNAUTHORIZED: Invalid refresh token");
   }
 
-  if (existingSession.revokedAt) {
-    const revokedOwner = existingSession.user as { _id?: unknown } | undefined;
+  const revokedOwner = existingSession.user as { _id?: unknown } | undefined;
+  const ownerId = revokedOwner?._id
+    ? new ObjectId(String(revokedOwner._id))
+    : undefined;
 
-    if (revokedOwner?._id) {
+  if (existingSession.revokedAt) {
+    if (ownerId) {
       await coreApp.odm.getCollection("session").updateMany(
-        {
-          "user._id": new ObjectId(String(revokedOwner._id)),
-          revokedAt: { $exists: false },
-        },
+        { "user._id": ownerId, revokedAt: { $exists: false } },
         { $set: { revokedAt: new Date(), updatedAt: new Date() } },
       );
     }
@@ -47,27 +73,27 @@ export const refreshFn: ActFn = async (body) => {
     ? existingSession.expiresAt
     : new Date(String(existingSession.expiresAt));
 
-  if (expiresAt.getTime() <= Date.now()) {
+  if (
+    !Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()
+  ) {
     return throwError("UNAUTHORIZED: Refresh token has expired");
   }
 
   const isSecretValid = await verifyRefreshSecret(
     secret,
-    existingSession.refreshTokenHash as string,
+    String(existingSession.refreshTokenHash),
   );
 
   if (!isSecretValid) {
     return throwError("UNAUTHORIZED: Invalid refresh token");
   }
 
-  const sessionUser = existingSession.user as { _id?: unknown } | undefined;
-
-  if (!sessionUser?._id) {
+  if (!ownerId) {
     return throwError("UNAUTHORIZED: Session owner not found");
   }
 
   const foundedUser = await user.findOne({
-    filters: { _id: new ObjectId(String(sessionUser._id)) },
+    filters: { _id: ownerId },
     projection: {
       _id: 1,
       displayName: 1,
@@ -91,16 +117,19 @@ export const refreshFn: ActFn = async (body) => {
     return throwError("FORBIDDEN: Account is not active");
   }
 
-  await session.findOneAndUpdate({
-    filter: { _id: new ObjectId(sessionId) },
-    update: {
-      $set: {
-        revokedAt: new Date(),
-        updatedAt: new Date(),
-      },
+  const now = new Date();
+  const rotation = await coreApp.odm.getCollection("session").updateOne(
+    {
+      _id: new ObjectId(sessionId),
+      revokedAt: { $exists: false },
+      refreshTokenHash: existingSession.refreshTokenHash,
     },
-    projection: { _id: 1 },
-  });
+    { $set: { revokedAt: now, updatedAt: now } },
+  );
+
+  if (rotation.matchedCount !== 1) {
+    return throwError("UNAUTHORIZED: Invalid refresh token");
+  }
 
   return {
     ...await issueSession(foundedUser, device),

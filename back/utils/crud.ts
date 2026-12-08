@@ -76,6 +76,21 @@ const withoutTimestamps = (pure: Record<string, unknown>) => {
   return rest;
 };
 
+const LIFECYCLE_FIELDS = ["status", "publishedAt", "version"] as const;
+
+const withoutLifecycle = (pure: Record<string, unknown>) => {
+  const {
+    status: _status,
+    publishedAt: _publishedAt,
+    version: _version,
+    ...rest
+  } = pure;
+  return rest;
+};
+
+const hasLifecycle = (config: CrudConfig) =>
+  LIFECYCLE_FIELDS.some((field) => field in config.pure);
+
 const optionalize = (pure: Record<string, unknown>) =>
   Object.fromEntries(
     Object.entries(pure).map(([key, validator]) => [
@@ -283,11 +298,16 @@ const registerAdd = (config: CrudConfig) => {
     delete raw.activeRoleId;
 
     const relations = buildRelations(raw, config.relations);
-    const allowedFields = withoutTimestamps(config.pure);
+    const allowedFields = withoutLifecycle(withoutTimestamps(config.pure));
     const doc: Record<string, unknown> = {};
 
     for (const key of Object.keys(allowedFields)) {
       if (raw[key] !== undefined) doc[key] = raw[key];
+    }
+
+    if (hasLifecycle(config)) {
+      doc.status = "Draft";
+      doc.version = 1;
     }
 
     doc.createdAt = new Date();
@@ -321,7 +341,7 @@ const registerAdd = (config: CrudConfig) => {
     validator: object({
       set: object({
         ...activeRoleMixin,
-        ...withoutTimestamps(config.pure),
+        ...withoutLifecycle(withoutTimestamps(config.pure)),
         ...relationSetValidators(config.relations),
       }),
       get: selectStruct(config.schema, 2),
@@ -351,7 +371,7 @@ const registerUpdate = (config: CrudConfig) => {
     }
 
     const update: Record<string, unknown> = { updatedAt: new Date() };
-    const allowedFields = withoutTimestamps(config.pure);
+    const allowedFields = withoutLifecycle(withoutTimestamps(config.pure));
 
     for (const key of Object.keys(allowedFields)) {
       if (set[key] !== undefined) update[key] = set[key];
@@ -382,7 +402,7 @@ const registerUpdate = (config: CrudConfig) => {
       set: object({
         ...activeRoleMixin,
         _id: objectIdValidation,
-        ...optionalize(withoutTimestamps(config.pure)),
+        ...optionalize(withoutLifecycle(withoutTimestamps(config.pure))),
       }),
       get: selectStruct(config.schema, 2),
     }),
@@ -543,7 +563,7 @@ const registerPublish = (config: CrudConfig) => {
     const _id = new ObjectId(String(set._id));
     const existing = await config.model.findOne({
       filters: { _id },
-      projection: { _id: 1, status: 1 },
+      ...(config.validatePublish ? {} : { projection: { _id: 1, status: 1 } }),
     });
 
     if (!existing) return throwError("NOT_FOUND: Content not found");
@@ -552,6 +572,11 @@ const registerPublish = (config: CrudConfig) => {
         filters: { _id },
         projection: get,
       });
+    }
+    if (existing.status === "Archived") {
+      return throwError(
+        "VALIDATION_FAILED: Restore archived content before publishing",
+      );
     }
 
     await config.validatePublish?.(existing);
@@ -576,6 +601,109 @@ const registerPublish = (config: CrudConfig) => {
     schema: config.schema,
     actName: "publish",
     fn: publishFn,
+    preAct: [
+      setTokens,
+      setUser,
+      grantAccess(
+        roleChecks(
+          config.publishRoles ?? ["Manager", "Admin", "ContentEditor"],
+        ),
+      ),
+    ],
+    validator: object({
+      set: object({
+        ...activeRoleMixin,
+        _id: objectIdValidation,
+      }),
+      get: selectStruct(config.schema, 2),
+    }),
+  });
+};
+
+const registerArchive = (config: CrudConfig) => {
+  if (!config.immutableWhenPublished) return;
+
+  const archiveFn: ActFn = async (body) => {
+    const { set, get } = body.details;
+    const _id = new ObjectId(String(set._id));
+    const existing = await config.model.findOne({
+      filters: { _id },
+      projection: { _id: 1, status: 1 },
+    });
+
+    if (!existing) return throwError("NOT_FOUND: Content not found");
+    if (existing.status === "Archived") {
+      return await config.model.findOne({
+        filters: { _id },
+        projection: get,
+      });
+    }
+
+    const archived = await config.model.findOneAndUpdate({
+      filter: { _id },
+      update: { $set: { status: "Archived", updatedAt: new Date() } },
+      projection: get,
+    });
+
+    await audit(config, "archive", String(_id));
+    return archived;
+  };
+
+  coreApp.acts.setAct({
+    schema: config.schema,
+    actName: "archive",
+    fn: archiveFn,
+    preAct: [
+      setTokens,
+      setUser,
+      grantAccess(
+        roleChecks(
+          config.publishRoles ?? ["Manager", "Admin", "ContentEditor"],
+        ),
+      ),
+    ],
+    validator: object({
+      set: object({
+        ...activeRoleMixin,
+        _id: objectIdValidation,
+      }),
+      get: selectStruct(config.schema, 2),
+    }),
+  });
+};
+
+const registerRestore = (config: CrudConfig) => {
+  if (!config.immutableWhenPublished) return;
+
+  const restoreFn: ActFn = async (body) => {
+    const { set, get } = body.details;
+    const _id = new ObjectId(String(set._id));
+    const existing = await config.model.findOne({
+      filters: { _id },
+      projection: { _id: 1, status: 1 },
+    });
+
+    if (!existing) return throwError("NOT_FOUND: Content not found");
+    if (existing.status !== "Archived") {
+      return throwError(
+        "VALIDATION_FAILED: Only archived content can be restored",
+      );
+    }
+
+    const restored = await config.model.findOneAndUpdate({
+      filter: { _id },
+      update: { $set: { status: "Draft", updatedAt: new Date() } },
+      projection: get,
+    });
+
+    await audit(config, "restore", String(_id));
+    return restored;
+  };
+
+  coreApp.acts.setAct({
+    schema: config.schema,
+    actName: "restore",
+    fn: restoreFn,
     preAct: [
       setTokens,
       setUser,
@@ -711,5 +839,7 @@ export const registerCrud = (config: CrudConfig) => {
   registerRemove(config);
   registerCount(config);
   registerPublish(config);
+  registerArchive(config);
+  registerRestore(config);
   registerNewVersion(config);
 };

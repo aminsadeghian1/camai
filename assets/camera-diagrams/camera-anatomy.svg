@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="560" viewBox="0 0 960 560" role="img" aria-labelledby="title desc">
+  <title id="title">Camera anatomy diagram</title>
+  <desc id="desc">Front view of a mirrorless camera body with the lens, sensor plane, shutter button, mode dial, viewfinder and rear screen labelled.</desc>
+  <rect width="960" height="560" fill="#f6f4ee"/>
+  <g stroke="#1f3d34" stroke-width="3" fill="none">
+    <rect x="250" y="170" width="420" height="250" rx="26" fill="#e3ebe4"/>
+    <rect x="292" y="140" width="120" height="34" rx="10" fill="#c9dbcf"/>
+    <circle cx="460" cy="295" r="118" fill="#d6e3da"/>
+    <circle cx="460" cy="295" r="86" fill="#1f3d34" opacity="0.12"/>
+    <circle cx="460" cy="295" r="58" fill="#8fb3a1" opacity="0.55"/>
+    <rect x="604" y="196" width="44" height="18" rx="9" fill="#c9dbcf"/>
+    <circle cx="626" cy="240" r="24" fill="#c9dbcf"/>
+    <rect x="672" y="146" width="96" height="28" rx="8" fill="#c9dbcf"/>
+  </g>
+  <g stroke="#b4532a" stroke-width="2" fill="none">
+    <path d="M460 177 v-62 h-150"/>
+    <path d="M342 295 h-92 v96"/>
+    <path d="M626 240 h96 v-34"/>
+    <path d="M720 160 h78"/>
+    <path d="M690 356 h78"/>
+  </g>
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#1f3d34" font-size="22">
+    <text x="206" y="104">Lens mount and lens</text>
+    <text x="168" y="416">Sensor plane and shutter</text>
+    <text x="730" y="134">Mode dial</text>
+    <text x="800" y="168">Viewfinder</text>
+    <text x="778" y="364">Shutter button</text>
+  </g>
+  <text x="250" y="470" font-family="Georgia, 'Times New Roman', serif" font-size="28" fill="#1f3d34">Camera anatomy</text>
+  <text x="250" y="500" font-family="Georgia, 'Times New Roman', serif" font-size="17" fill="#4a5c55">Light passes through the lens, reaches the sensor, and is controlled by aperture and shutter.</text>
+</svg>

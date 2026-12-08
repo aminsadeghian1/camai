@@ -1,0 +1,40 @@
+{
+  "manifestVersion": 1,
+  "generatedAt": "2026-12-08",
+  "provenance": {
+    "author": "CAMAI",
+    "origin": "Original vector diagrams created for the CAMAI camera knowledge database.",
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceType": "original",
+    "verificationStatus": "verified",
+    "lastVerifiedAt": "2026-12-08"
+  },
+  "usage": "Original teaching diagrams. They are not manufacturer artwork and must never be presented as official manufacturer media.",
+  "assets": [
+    {
+      "file": "camera-anatomy.svg",
+      "titleEn": "Camera anatomy",
+      "titleFa": "آناتومی دوربین",
+      "width": 960,
+      "height": 560,
+      "topics": ["camera basics", "controls", "sensor", "lens mount"]
+    },
+    {
+      "file": "exposure-triangle.svg",
+      "titleEn": "Exposure triangle",
+      "titleFa": "مثلث نوردهی",
+      "width": 960,
+      "height": 640,
+      "topics": ["shutter speed", "aperture", "ISO", "exposure"]
+    },
+    {
+      "file": "menu-map.svg",
+      "titleEn": "Camera menu map",
+      "titleFa": "نقشه منوی دوربین",
+      "width": 960,
+      "height": 680,
+      "topics": ["menu structure", "autofocus", "shooting settings"]
+    }
+  ]
+}
