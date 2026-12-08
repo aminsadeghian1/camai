@@ -36,3 +36,29 @@ ignore-scripts/*
 
 # Superpowers scratch
 .superpowers/
+
+# Android / Gradle
+.gradle/
+**/.gradle/
+**/build/
+**/local.properties
+**/.kotlin/
+
+# Android generated files
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing keys
+*.jks
+*.keystore
+key.properties
+
+# Google service credentials
+google-services.json
+service-account*.json
+
+# IDE
+.idea/
+*.iml

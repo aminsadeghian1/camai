@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="camai_search_clear">Clear search</string>
+    <string name="camai_password_show">Show password</string>
+    <string name="camai_password_hide">Hide password</string>
+</resources>
